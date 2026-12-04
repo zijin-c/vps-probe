@@ -363,13 +363,18 @@ func downsample(points []rawDataPoint, interval time.Duration) []DataPoint {
 			avgDelay = totalDelay / float64(delayCount)
 		}
 		var status uint8
-		if statusCount > 0 && upCount > statusCount/2 {
-			status = 1
+		var loss float32
+		if statusCount > 0 {
+			if upCount > statusCount/2 {
+				status = 1
+			}
+			loss = float32(statusCount-upCount) / float32(statusCount) * 100
 		}
 		result = append(result, DataPoint{
 			Timestamp: bucketStart,
 			Delay:     avgDelay,
 			Status:    status,
+			Loss:      loss,
 		})
 	}
 

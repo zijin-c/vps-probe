@@ -16,6 +16,9 @@ type DataPoint struct {
 	Timestamp int64   `json:"ts"`
 	Delay     float64 `json:"delay"`
 	Status    uint8   `json:"status"` // 1=成功, 0=失败
+	// Loss 是这个点（降采样桶）内失败检测的占比，百分数；多数成功时 Status 仍为 1，
+	// 零星丢包只体现在这里。
+	Loss float32 `json:"loss,omitempty"`
 }
 
 // ServiceHistorySummary 服务历史统计摘要

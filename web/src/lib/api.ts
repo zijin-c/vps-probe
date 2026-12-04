@@ -88,7 +88,7 @@ export interface ServiceHistory {
       up_percent: number
       total_up: number
       total_down: number
-      data_points?: { ts: number; delay: number; status: 0 | 1 }[]
+      data_points?: { ts: number; delay: number; status: 0 | 1; loss?: number }[]
     }
   }[]
 }

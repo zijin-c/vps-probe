@@ -31,13 +31,16 @@ export function pickLine(lines: LatencyLine[] | undefined, carrier: string, v6: 
   return lines?.find((l) => l.name.includes(carrier) && isV6(l.name) === v6)
 }
 
-/** 最近 n 次采样：延迟模式按快慢着色，丢包模式按是否丢包着色 */
+/** 丢包方块的颜色：无丢包绿、零星丢包黄、过半失败红 */
+const lossTone = (v: number) => (v >= 50 ? 'bad' : v > 0 ? 'warn' : 'ok')
+
+/** 最近 n 个点：延迟模式传延迟（null = 失败）按快慢着色；丢包模式传每个点的丢包百分比 */
 export function Pills({ values, base, mode, n = SAMPLES }: { values: (number | null)[]; base: number; mode: 'ms' | 'loss'; n?: number }) {
   const pts = values.slice(-n)
   return (
     <span className={clsx('ap-pills', mode)} style={{ ['--n' as string]: n }} aria-hidden="true">
       {Array.from({ length: n - pts.length }, (_, i) => <i key={`p${i}`} />)}
-      {pts.map((v, i) => <i key={i} className={v == null ? 'bad' : mode === 'loss' ? 'ok' : toneOfMs(v, base)} />)}
+      {pts.map((v, i) => <i key={i} className={v == null ? 'bad' : mode === 'loss' ? lossTone(v) : toneOfMs(v, base)} />)}
     </span>
   )
 }
@@ -123,7 +126,7 @@ export default function MinimalCard({ s, traffic, latency, brief }: CardProps) {
               <b className={clsx('ms', toneOfMs(l!.latest, base))}>{l!.latest != null ? Math.round(l!.latest) : '超时'}{l!.latest != null && <small>ms</small>}</b>
               <Pills values={l!.delays} base={base} mode="ms" />
               <span className={clsx('loss', l!.loss >= 1 && 'bad')}>{l!.loss < 10 ? l!.loss.toFixed(0) : Math.round(l!.loss)}%</span>
-              <Pills values={l!.delays} base={base} mode="loss" n={12} />
+              <Pills values={l!.losses} base={base} mode="loss" n={12} />
             </div>
           ))}
         </section>

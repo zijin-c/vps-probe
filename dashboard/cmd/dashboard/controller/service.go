@@ -234,10 +234,15 @@ func queryServiceHistoryFromDB(c *gin.Context, serviceID uint64, period tsdb.Que
 			if r.Down > 0 && r.Up == 0 {
 				status = 0
 			}
+			var loss float32
+			if r.Up+r.Down > 0 {
+				loss = float32(r.Down) / float32(r.Up+r.Down) * 100
+			}
 			dps = append(dps, model.DataPoint{
 				Timestamp: r.CreatedAt.Unix() * 1000,
 				Delay:     r.AvgDelay,
 				Status:    status,
+				Loss:      loss,
 			})
 			totalDelay += r.AvgDelay
 			totalUp += r.Up

@@ -95,6 +95,8 @@ export interface LatencyLine {
   loss: number
   delays: (number | null)[]
   status: (0 | 1)[]
+  /** 每个点内失败检测的占比（%），零星丢包只体现在这里 */
+  losses: number[]
   ts: number[]
 }
 
@@ -128,6 +130,7 @@ export function useServiceData(period = '1d', enabled = true) {
               loss: total ? (s.stats.total_down * 100) / total : 0,
               delays: pts.map((p) => (p.status ? p.delay : null)),
               status: pts.map((p) => p.status),
+              losses: pts.map((p) => (p.status ? p.loss || 0 : 100)),
               ts: pts.map((p) => p.ts),
             }
             const arr = map.get(s.server_id) || []

@@ -10,6 +10,7 @@ import { useSkin } from '../lib/theme'
 import { cardFor, findTheme } from '../themes/registry'
 import FleetMatrix from '../themes/matrix/FleetMatrix'
 import MatrixEmblem from '../themes/matrix/MatrixEmblem'
+import MinimalDeck from '../themes/minimal/MinimalDeck'
 import { priceText } from '../lib/billing'
 import { bytesParts, clsx, fmtBytes, fmtSpeed, pct, toneVar } from '../lib/format'
 import { cycleTrafficMap, useLiveServers, useProbeMeta, useQualitySummary, useServiceData, useSetting, useTitle, type LiveServer } from '../lib/hooks'
@@ -139,6 +140,7 @@ export default function Home() {
             <button className="btn sm" onClick={exitPreview}>退出预览</button>
           </div>
         )}
+        {themeDef.id === 'minimal' ? <MinimalDeck servers={servers} byServer={byServer} loaded={loaded} filter={filter} setFilter={setFilter} /> : (
         <section className="deck">
           <div className="deck-l">
             <div className="eyebrow deck-eyebrow"><span className="tick" />{isMatrix ? 'Signal matrix' : 'Fleet status'}<span className="sep">/</span>节点总览</div>
@@ -186,6 +188,7 @@ export default function Home() {
             </div>
           )}
         </section>
+        )}
 
         <div className="toolbar">
           <Seg<Filter> className="scroll" label="筛选" value={filter} onChange={setFilter} options={filters} />

@@ -875,27 +875,34 @@ func (ss *ServiceSentinel) processReport(r ReportData, serverShared *ServerClass
 		if !ok {
 			ts = &pingStore{}
 		}
+		// 丢包按每一次 ping 统计：之前把 AvgPingCount 次合成一个点、过半成功就记成功，
+		// 默认 2 次时只有连续两次都失败才算丢包，零星丢包永远显示 0%。
+		// 现在每次 ping 单独写一条成败记录；延迟只对成功的 ping 求平均，失败的超时不拉低延迟。
+		now := time.Now()
+		if TSDBEnabled() {
+			if err := TSDBShared.WriteServiceStatus(mh.GetId(), r.Reporter, now, mh.Successful); err != nil {
+				log.Printf("NEZHA>> Failed to save service monitor status to TSDB: %v", err)
+			}
+		}
 		ts.count++
-		ts.ping = (ts.ping*float64(ts.count-1) + float64(mh.Delay)) / float64(ts.count)
 		if mh.Successful {
 			ts.successCount++
+			ts.ping = (ts.ping*float64(ts.successCount-1) + float64(mh.Delay)) / float64(ts.successCount)
 		}
-		if ts.count == Conf.AvgPingCount {
+		if ts.count >= Conf.AvgPingCount {
 			if TSDBEnabled() {
-				if err := TSDBShared.WriteServiceMetrics(&tsdb.ServiceMetrics{
-					ServiceID:  mh.GetId(),
-					ServerID:   r.Reporter,
-					Timestamp:  time.Now(),
-					Delay:      ts.ping,
-					Successful: ts.successCount*2 >= ts.count,
-				}); err != nil {
-					log.Printf("NEZHA>> Failed to save service monitor metrics to TSDB: %v", err)
+				if ts.successCount > 0 {
+					if err := TSDBShared.WriteServiceDelay(mh.GetId(), r.Reporter, now, ts.ping); err != nil {
+						log.Printf("NEZHA>> Failed to save service monitor delay to TSDB: %v", err)
+					}
 				}
 			} else {
 				ss.saveServiceHistory(&model.ServiceHistory{
-					CreatedAt: time.Now(), // the row is stored later
+					CreatedAt: now, // the row is stored later
 					ServiceID: mh.GetId(),
 					AvgDelay:  ts.ping,
+					Up:        uint64(ts.successCount),
+					Down:      uint64(ts.count - ts.successCount),
 					Data:      mh.Data,
 					ServerID:  r.Reporter,
 				})

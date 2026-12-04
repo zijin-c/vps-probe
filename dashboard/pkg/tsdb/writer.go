@@ -216,6 +216,35 @@ func (db *TSDB) WriteServiceMetrics(m *ServiceMetrics) error {
 	return nil
 }
 
+// WriteServiceStatus 只记录一次检测的成败（不写延迟），用于逐次统计丢包。
+func (db *TSDB) WriteServiceStatus(serviceID, serverID uint64, at time.Time, successful bool) error {
+	var status float64
+	if successful {
+		status = 1
+	}
+	return db.writeServiceRow(MetricServiceStatus, serviceID, serverID, at, status)
+}
+
+// WriteServiceDelay 只记录一次延迟（不写成败）。
+func (db *TSDB) WriteServiceDelay(serviceID, serverID uint64, at time.Time, delay float64) error {
+	return db.writeServiceRow(MetricServiceDelay, serviceID, serverID, at, delay)
+}
+
+func (db *TSDB) writeServiceRow(metric MetricType, serviceID, serverID uint64, at time.Time, value float64) error {
+	db.mu.RLock()
+	defer db.mu.RUnlock()
+	if db.closed {
+		return fmt.Errorf("TSDB is closed")
+	}
+	rows := []storage.MetricRow{makeServiceMetricRow(metric, strconv.FormatUint(serviceID, 10), strconv.FormatUint(serverID, 10), at.UnixMilli(), value)}
+	if db.writer != nil {
+		db.writer.write(rows)
+	} else {
+		db.addRowsSafely(rows)
+	}
+	return nil
+}
+
 func makeServerMetricRow(metric MetricType, serverID string, timestamp int64, value float64) storage.MetricRow {
 	labels := []prompb.Label{
 		{Name: "__name__", Value: string(metric)},
