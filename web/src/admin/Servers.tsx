@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ICopy, IEdit, IExternal, IEye, IEyeOff, IPlus, IRefresh, ISearch, ITrash } from '../components/icons'
 import { Dropdown, Field, Modal, Seg, copyText, useToast } from '../components/ui'
+import CommandPanel from '../components/CommandPanel'
 import { expiryText } from '../components/ServerCard'
 import { api, isOnline, subscribeServers, type AlertRule, type ServerGroup, type ServerRow } from '../lib/api'
 import { parseBilling, parseNote, priceText, type BillingData, type PlanData } from '../lib/billing'
@@ -23,6 +24,7 @@ export default function Servers() {
   const [selected, setSelected] = useState<Record<number, boolean>>({})
   const [edit, setEdit] = useState<ServerRow | null>(null)
   const [install, setInstall] = useState(false)
+  const [cmdFor, setCmdFor] = useState<ServerRow | null>(null)
   const [batchGroupOpen, setBatchGroupOpen] = useState(false)
   const { busy, run } = useAction()
   const confirm = useConfirm()
@@ -362,6 +364,7 @@ export default function Servers() {
                       >
                         {s.hide_for_guest ? <IEyeOff /> : <IEye />}
                       </button>
+                      <button className="btn sm ghost" onClick={() => setCmdFor(s)} title="在这台服务器上执行命令（Agent 需开启 enable_command）">命令</button>
                       <button className="btn sm ghost" onClick={() => recheck(s)} title="重新检测 IP 与线路质量">重测</button>
                       <button className="btn sm" onClick={() => setEdit(s)}><IEdit />编辑</button>
                       <button className="btn sm ghost danger" onClick={() => del(s)} aria-label="删除"><ITrash /></button>
@@ -375,6 +378,12 @@ export default function Servers() {
       </div>
 
       {edit && <EditServer s={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />}
+      {cmdFor && (
+        <Modal title={`执行命令 · ${cmdFor.name}`} onClose={() => setCmdFor(null)} width={900}>
+          <p className="muted" style={{ margin: '0 0 10px', fontSize: 12.5 }}>仅管理员可用；被控机需在本机配置 <code>enable_command: true</code>（安装时加 <code>--enable-command</code>）。每条命令都会写入面板日志。</p>
+          <CommandPanel id={cmdFor.id} name={cmdFor.name} windows={/windows/i.test(cmdFor.host?.platform || '')} online={isOnline(lastActiveOf(cmdFor))} />
+        </Modal>
+      )}
       {install && <InstallModal onClose={() => setInstall(false)} />}
       {batchGroupOpen && groups && (
         <BatchGroupModal
@@ -744,17 +753,18 @@ function InstallModal({ onClose }: { onClose: () => void }) {
   const [tls, setTls] = useState(host ? !!setting?.config.tls : location.protocol === 'https:')
   const [uuid, setUuid] = useState('')
   const [mode, setMode] = useState<'root' | 'sudo'>('root')
+  const [allowCmd, setAllowCmd] = useState(false)
   const panel = location.origin
   const secret = profile.agent_secret || ''
   const sh = mode === 'sudo' ? 'sudo sh' : 'sh'
-  const cmd = `curl -fsSL ${panel}/probe/agent/install.sh | ${sh} -s -- --panel ${panel} --server ${server}${tls ? ' --tls' : ''}${uuid.trim() ? ` --uuid ${uuid.trim()}` : ''} --secret ${secret}`
+  const cmd = `curl -fsSL ${panel}/probe/agent/install.sh | ${sh} -s -- --panel ${panel} --server ${server}${tls ? ' --tls' : ''}${uuid.trim() ? ` --uuid ${uuid.trim()}` : ''}${allowCmd ? ' --enable-command' : ''} --secret ${secret}`
   const uninstall = `curl -fsSL ${panel}/probe/agent/install.sh | ${sh} -s -- --uninstall`
   const logCmd = `journalctl -u nezha-ro-agent -n 50 --no-pager`
 
   return (
     <Modal title="添加服务器" onClose={onClose} width={720}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <p className="muted" style={{ margin: 0 }}>在要监控的 VPS 上执行下面的命令。Agent 从本面板下载（只读版本，不含远程执行），装好后几秒内就会出现在列表里。</p>
+        <p className="muted" style={{ margin: 0 }}>在要监控的 VPS 上执行下面的命令。Agent 从本面板下载（无终端/文件管理/远程改配置），装好后几秒内就会出现在列表里。</p>
         <div className="form">
           <Field label="Agent 连接地址" hint="域名或 IP:端口。走 HTTPS 反代时填 域名:443 并勾选 TLS">
             <input className="input" value={server} onChange={(e) => setServer(e.target.value)} />
@@ -763,12 +773,17 @@ function InstallModal({ onClose }: { onClose: () => void }) {
             <span>传输加密</span>
             <label className="check" style={{ height: 36 }}><input type="checkbox" checked={tls} onChange={(e) => setTls(e.target.checked)} />使用 TLS</label>
           </div>
+          <div className="fld">
+            <span>命令执行</span>
+            <label className="check" style={{ height: 36 }}><input type="checkbox" checked={allowCmd} onChange={(e) => setAllowCmd(e.target.checked)} />允许管理员下发命令</label>
+          </div>
           <Field label="自定义 UUID（可选）" hint="留空自动生成；重装系统想复用旧服务器记录时可填原 UUID" full>
             <input className="input mono" placeholder="留空自动生成" value={uuid} onChange={(e) => setUuid(e.target.value)} />
           </Field>
         </div>
         {!host && <div className="note warn">还没有在「系统设置」里填写 Agent 连接地址，当前用的是浏览器地址，部署到服务器后建议去设置一下。</div>}
         {!secret && <div className="note bad">没取到 Agent 密钥，请重新登录后再试。</div>}
+        {allowCmd && <div className="note warn">开启后，管理员可在服务器详情页向这台机器下发命令（以 Agent 运行用户身份执行，默认 root）。面板账号一旦泄露，这台机器也会被控制。之后想关闭：把 /opt/nezha-ro/config.yml 里的 enable_command 改为 false 并重启 Agent。</div>}
         <div className="row">
           <Seg<'root' | 'sudo'>
             value={mode}

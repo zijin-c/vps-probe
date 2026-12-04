@@ -85,7 +85,7 @@ export function HistoryPanel({ id, lines, period, setPeriod, signedIn, memTotal,
       </div>
       <div className="chart-body">
         {tab === 'latency'
-          ? <LineChart height={230} format={(v) => `${Math.round(v)}ms`} series={lines.map((l, i) => ({
+          ? <LineChart height={190} format={(v) => `${Math.round(v)}ms`} series={lines.map((l, i) => ({
               name: l.name, color: seriesColor(i), points: (smooth ? peakCut(l.delays) : l.delays).map((v, k) => ({ t: l.ts[k], v })),
             }))} />
           : <MetricChart key={`${tab}-${period}`} id={id} tab={tab} period={period} memTotal={memTotal} diskTotal={diskTotal} tsdb={tsdb} />}
@@ -126,7 +126,7 @@ function MetricChart({ id, tab, period, memTotal, diskTotal, tsdb }: {
   }, [id, tab, period, tsdb]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!tsdb) return <div className="empty" style={{ padding: 32 }}>面板未开启历史数据。管理员可在后台「主题与外观 → 历史数据」一键开启。</div>
-  if (!data) return <div style={{ height: 230 }} />
+  if (!data) return <div style={{ height: 190 }} />
   const total = tab === 'mem' ? memTotal : diskTotal
   const series: Series[] = data.map((d, i) => ({
     name: def.names[i].label,
@@ -135,7 +135,7 @@ function MetricChart({ id, tab, period, memTotal, diskTotal, tsdb }: {
   }))
   const format = def.kind === 'speed' ? (v: number) => { const [n, u] = bytesParts(v, 0); return `${n}${u}` }
     : def.kind === 'num' ? (v: number) => (v < 10 ? v.toFixed(1) : v.toFixed(0)) : (v: number) => `${Math.round(v)}%`
-  return <LineChart series={series} height={230} format={format} area={series.length === 1} yMax={def.kind === 'pct' || def.kind === 'bytes-pct' ? 100 : undefined} />
+  return <LineChart series={series} height={190} format={format} area={series.length === 1} yMax={def.kind === 'pct' || def.kind === 'bytes-pct' ? 100 : undefined} />
 }
 
 

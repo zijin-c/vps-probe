@@ -96,7 +96,7 @@ func HistorySettings() (enabled bool, path string, retentionDays int) {
 	return c.History.Enabled, filepath.Join(dataDir, "tsdb"), c.History.RetentionDays
 }
 
-const defaultFooterText = "只读探针，Agent 不执行任何远程指令"
+const defaultFooterText = "VPS 探针 · 状态监控"
 
 func defaultConfig() Config {
 	return Config{

@@ -21,6 +21,8 @@ export interface ThemeDef {
   swatch: { dark: string[]; light: string[] }
   /** 首页卡片使用宽版布局（每行更少卡片） */
   wide?: boolean
+  /** 首页卡片网格额外的 class（控制列宽、间距） */
+  grid?: string
 }
 
 export const THEMES: ThemeDef[] = [
@@ -41,9 +43,18 @@ export const THEMES: ThemeDef[] = [
     swatch: { dark: ['#0a1120', '#111b2e', '#3b9bff', '#a855f7', '#22c55e'], light: ['#eef3fa', '#ffffff', '#2f7ff0', '#9d4edd', '#16a34a'] },
     wide: true,
   },
+  {
+    id: 'minimal',
+    name: '极简',
+    desc: 'Apple 风格：系统字体、浅灰画布与白色大圆角卡片，胶囊进度条、分段控件，三网延迟 / 丢包方块与去回程线路一目了然，深浅色自动适配。',
+    author: '内置',
+    tags: ['Apple', '极简', '三网延迟'],
+    swatch: { dark: ['#000000', '#1c1c1e', '#30d158', '#0a84ff', '#ff9f0a'], light: ['#f5f5f7', '#ffffff', '#34c759', '#0071e3', '#ff9f0a'] },
+    grid: 'mn-grid',
+  },
 ]
 
-export const DEFAULT_THEME = 'observatory'
+export const DEFAULT_THEME = 'minimal'
 
 export function findTheme(id?: string | null): ThemeDef {
   return THEMES.find((t) => t.id === id) || THEMES.find((t) => t.id === DEFAULT_THEME)!

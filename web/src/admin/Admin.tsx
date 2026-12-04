@@ -21,6 +21,7 @@ import Backup from './Backup'
 import Account from './Account'
 import TopologyAdmin from './Topology'
 import Accounts from './Accounts'
+import OpenAPI from './OpenAPI'
 
 const NAV: { group: string; items: { to: string; label: string; icon: typeof IServer }[] }[] = [
   { group: '总览', items: [
@@ -43,6 +44,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: typeof ISe
     { to: 'themes', label: '主题与外观', icon: IEye },
     { to: 'probe', label: '探针配置', icon: ISliders },
     { to: 'backup', label: '备份与恢复', icon: IArchive },
+    { to: 'openapi', label: '开放接口', icon: IKey },
     { to: 'settings', label: '系统设置', icon: ISettings },
     { to: 'account', label: '账户', icon: IUser },
   ] },
@@ -138,8 +140,9 @@ export default function Admin() {
                 <Route path="probe" element={<ProbeConfig />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="backup" element={<Backup />} />
+                <Route path="openapi" element={<OpenAPI />} />
                 <Route path="account" element={<Account />} />
-                <Route path="*" element={<Navigate to="overview" replace />} />
+                <Route path="*" element={<Navigate to="/dashboard/overview" replace />} />
               </Routes>
             </main>
           </div>

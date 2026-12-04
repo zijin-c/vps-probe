@@ -3,9 +3,12 @@ import ServerCard from '../components/ServerCard'
 import MatrixCard from './matrix/MatrixCard'
 import './matrix/matrix.css'
 import './matrix/matrix-pages.css'
+import MinimalCard from './minimal/MinimalCard'
+import './minimal/minimal.css'
 import { registerCard } from './registry'
 
 registerCard('observatory', ServerCard)
 registerCard('matrix', MatrixCard)
+registerCard('minimal', MinimalCard)
 
 export * from './registry'

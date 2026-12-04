@@ -2,12 +2,13 @@
 # 只读探针 Agent 安装脚本
 # 用法：
 #   curl -fsSL https://面板域名/probe/agent/install.sh | sudo sh -s -- \
-#     --panel https://面板域名 --server 面板域名:443 --secret 面板的agent_secret_key [--tls] [--uuid 自定义UUID]
+#     --panel https://面板域名 --server 面板域名:443 --secret 面板的agent_secret_key [--tls] [--uuid 自定义UUID] [--enable-command]
+#   --enable-command  允许面板管理员向本机下发简单命令（默认关闭；不带此参数重装会关闭）
 # 卸载：
 #   curl -fsSL https://面板域名/probe/agent/install.sh | sudo sh -s -- --uninstall
 set -eu
 
-PANEL="" SERVER="" SECRET="" TLS="false" UUID="" UNINSTALL=0
+PANEL="" SERVER="" SECRET="" TLS="false" UUID="" UNINSTALL=0 ENABLE_CMD="false"
 DIR=/opt/nezha-ro
 UNIT=/etc/systemd/system/nezha-ro-agent.service
 
@@ -18,6 +19,7 @@ while [ $# -gt 0 ]; do
     --secret) SECRET="$2"; shift 2 ;;
     --uuid) UUID="$2"; shift 2 ;;
     --tls) TLS="true"; shift ;;
+    --enable-command) ENABLE_CMD="true"; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     *) echo "未知参数: $1"; exit 1 ;;
   esac
@@ -60,16 +62,20 @@ if [ -z "$UUID" ]; then
   fi
 fi
 
+if [ "$ENABLE_CMD" = "true" ]; then DISABLE_CMD="false"; else DISABLE_CMD="true"; fi
+
 umask 077
 cat > "$DIR/config.yml" <<EOF
 server: $SERVER
 client_secret: $SECRET
 uuid: $UUID
 tls: $TLS
+# 是否允许面板管理员下发简单命令（只能在本机修改，改后 systemctl restart nezha-ro-agent）
+enable_command: $ENABLE_CMD
+disable_command_execute: $DISABLE_CMD
 # 以下开关在本分支中已被代码硬性禁用，这里再写一遍作为双保险
 disable_auto_update: true
 disable_force_update: true
-disable_command_execute: true
 disable_nat: true
 EOF
 

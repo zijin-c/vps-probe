@@ -112,6 +112,17 @@ func allocateMCPTaskID() uint64 {
 //
 // 返回的 raw JSON 是 agent 端 TaskResult.Data 的原文。
 func CallAgent(ctx context.Context, serverID uint64, taskType uint64, params any, timeout time.Duration) (json.RawMessage, error) {
+	return callAgent(ctx, serverID, taskType, params, timeout, mcpKillSwitchObserver())
+}
+
+// CallAgentCommand 供后台「执行命令」使用：走与 MCP 相同的 RequestTask 回包通道，
+// 但不受 MCP 入口开关（EnableMCP）约束——那个开关管的是 /mcp 对外入口。
+// 调用方负责管理员鉴权；Agent 侧仍需本机配置 enable_command: true 才会执行。
+func CallAgentCommand(ctx context.Context, serverID uint64, params any, timeout time.Duration) (json.RawMessage, error) {
+	return callAgent(ctx, serverID, model.TaskTypeExec, params, timeout, disarmedKillSwitch)
+}
+
+func callAgent(ctx context.Context, serverID uint64, taskType uint64, params any, timeout time.Duration, killSwitch func() bool) (json.RawMessage, error) {
 	releaseControl, controlErr := singleton.BeginServerControlFromContext(ctx, serverID)
 	if controlErr != nil {
 		return nil, controlErr
@@ -124,7 +135,6 @@ func CallAgent(ctx context.Context, serverID uint64, taskType uint64, params any
 		return nil, errors.New("CallAgent: task type is not registered as MCP RPC")
 	}
 
-	killSwitch := mcpKillSwitchObserver()
 	if killSwitch() {
 		return nil, ErrMCPDisabled
 	}

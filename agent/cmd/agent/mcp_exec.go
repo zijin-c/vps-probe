@@ -18,7 +18,7 @@ import (
 
 const (
 	mcpExecDefaultTimeoutSec = 30
-	mcpExecMaxTimeoutSec     = 300
+	mcpExecMaxTimeoutSec     = 3600 // 本分支放宽到 1 小时：整机打包备份可能需要较久
 	mcpExecDefaultMaxOutput  = 64 * 1024
 	mcpExecAbsoluteMaxOutput = 1 * 1024 * 1024
 )
@@ -206,8 +206,8 @@ func handleExecTaskWithConfig(gates taskFeatureGates, task *pb.Task, result *pb.
 	}
 
 	response := model.ExecResult{
-		Stdout:          stdoutBuffer.buf.String(),
-		Stderr:          stderrBuffer.buf.String(),
+		Stdout:          consoleText(stdoutBuffer.buf.Bytes()),
+		Stderr:          consoleText(stderrBuffer.buf.Bytes()),
 		DurationMs:      time.Since(startedAt).Milliseconds(),
 		StdoutTruncated: stdoutBuffer.full,
 		StderrTruncated: stderrBuffer.full,

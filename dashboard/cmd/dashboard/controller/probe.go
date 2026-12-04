@@ -57,6 +57,8 @@ func registerProbeRoutes(r *gin.Engine, authMw, optionalAuthMw gin.HandlerFunc) 
 	g.PATCH("/config", probeSaveConfig)
 	g.POST("/telegram/test", probeTestTelegram)
 	g.POST("/restart", probeRestart)
+	g.POST("/exec/:id", probeExecCommand) // 执行命令：Agent 需本地开启 enable_command
+	registerProbeOpenRoutes(r, authMw)    // 开放接口：登录态或 API Token 均可调用
 }
 
 var probeAgentFiles = map[string]string{

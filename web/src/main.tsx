@@ -11,6 +11,7 @@ import '@fontsource/instrument-serif/latin-400-italic.css'
 import { Backdrop } from './components/art'
 import { SkinProvider } from './lib/theme'
 import './styles.css'
+import './detail.css'
 import './themes'
 
 // 后台单独分包，访客只加载前台代码

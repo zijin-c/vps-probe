@@ -216,7 +216,7 @@ export default function Home() {
             {servers.length ? '换个关键词或筛选条件试试' : '在后台「服务器 → 添加服务器」获取 Agent 安装命令'}
           </div>
         ) : view === 'grid' ? (
-          <div className={clsx('grid', themeDef.wide && 'mx-grid')}>
+          <div className={clsx('grid', themeDef.wide && 'mx-grid', themeDef.grid)}>
             {shown.map((s) => <Card key={s.id} s={s} traffic={traffic.get(s.id)} latency={byServer.get(s.id)} brief={briefs[s.id]} />)}
           </div>
         ) : <ListView servers={shown} traffic={traffic} briefs={briefs} />}

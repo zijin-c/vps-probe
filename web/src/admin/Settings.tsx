@@ -6,7 +6,7 @@ import { PageHead, useAction, useAdmin } from './common'
 export default function Settings() {
   const { setting, reloadSetting } = useAdmin()
   const [f, setF] = useState<Record<string, unknown> | null>(null)
-  const [footerText, setFooterText] = useState('只读探针，Agent 不执行任何远程指令')
+  const [footerText, setFooterText] = useState('VPS 探针 · 状态监控')
   const { busy, run } = useAction()
 
   useEffect(() => { if (setting) setF({ ...setting.config }) }, [setting])
@@ -51,7 +51,7 @@ export default function Settings() {
               </select>
             </Field>
             <Field label="页脚副文案" hint="显示在前台底部「站点名 · 副文案」，留空则只显示站点名" full>
-              <input className="input" placeholder="只读探针，Agent 不执行任何远程指令" value={footerText} onChange={(e) => setFooterText(e.target.value)} />
+              <input className="input" placeholder="VPS 探针 · 状态监控" value={footerText} onChange={(e) => setFooterText(e.target.value)} />
             </Field>
           </div>
         </section>

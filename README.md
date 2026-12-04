@@ -2,7 +2,7 @@
 
 基于 [nezhahq/nezha](https://github.com/nezhahq/nezha)（面板）与 [nezhahq/agent](https://github.com/nezhahq/agent) 深度裁剪与二次开发：
 
-- **纯只读安全**：在面板端与 Agent 端双侧彻底移除 Web 终端、远程命令、计划任务、文件管理、NAT 穿透、自动更新与 MCP 等远程控制能力，防止面板沦陷导致所有 VPS 被控。
+- **默认只读安全**：在面板端与 Agent 端双侧移除 Web 终端、计划任务、文件管理、NAT 穿透、自动更新与 MCP 等远程控制能力；简单命令执行默认关闭，只有在被控机本地显式开启的服务器才可用。
 - **自研 Liquid Glass 前后台**（`web/`）：一套 React + TypeScript 轻量前端同时提供前台展示与 `/dashboard` 管理后台，支持明暗主题与移动端适配。
 - **开箱即用的运维增强**：内置三网回程 / IP 质量 / 流媒体解锁检测、账单与剩余价值计算、Telegram 交互机器人、可视化扩展配置与一键备份/恢复。
 
@@ -84,7 +84,28 @@ Agent 安装在 `/opt/nezha-ro/`，systemd 服务名 `nezha-ro-agent`，常驻�
 | MCP（AI 远程 exec / 读写文件） | 同上 | `/mcp`、`/mcp/upload`、`/mcp/download` → 403 |
 | 服务器迁移时的密钥轮换下发 | 同上 | — |
 
-Agent 只会执行 4 种任务：HTTP GET、ICMP Ping、TCP Ping（三网延迟/服务监控）、心跳。相关 handler 已从编译二进制中彻底移除。
+Agent 默认只执行 4 种任务：HTTP GET、ICMP Ping、TCP Ping（三网延迟/服务监控）、心跳。
+
+#### 可选：执行简单命令（默认关闭）
+
+需要时可以让管理员在「后台 → 服务器 → 命令」向单台服务器下发一条非交互命令（Linux `sh -c` / Windows `cmd /c`，默认 30 秒、最长 3600 秒超时，输出默认 64KB、最大 1MB，超时回收整个进程组）。两侧都放行才会执行：
+
+- **被控机本地**：`/opt/nezha-ro/config.yml` 中 `enable_command: true`（安装时加 `--enable-command`，或手动改后 `systemctl restart nezha-ro-agent`）。面板无法远程打开此开关；未开启时 Agent 直接回拒绝。
+- **面板**：仅管理员，或管理员签发、带 `nezha:server:exec` 权限的 API 令牌；每次执行都会在面板日志记录操作人、IP、服务器与命令。
+
+#### 开放接口（给外部系统 / AI 助手）
+
+后台「开放接口」页签发令牌：只读（清单 / 状态 / 延迟）或读取 + 执行；可限定服务器、设置有效期，可随时吊销。请求带 `Authorization: Bearer <令牌>`：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/v1/probe/open/servers` | 服务器清单与实时状态 |
+| POST | `/api/v1/probe/open/exec/:id` | 单台执行，`{"command","timeout_seconds","max_output_bytes"}` |
+| POST | `/api/v1/probe/open/exec` | 批量执行，`{"server_ids":[1,2]}` 或 `{"all":true}`，并发 16 |
+
+SEVER（OpsHub）云盘的「VPS 运维」页即通过此接口实现整机备份：SEVER 下发 `tar | curl` 命令，被控机把归档直接流式上传回 SEVER（一次性上传凭证），按服务器分目录保留最近 N 份，可选同步 Google Drive。
+
+终端、文件管理、NAT、远程改配置、远程升级仍然双侧禁用。开启命令执行意味着面板账号泄露 = 该服务器被控，请只对需要的机器开启。
 
 ### 2. 自研前后台（Liquid Glass 风格）
 - **前台**：实时状态概览、分组与状态筛选、关键词搜索（按 `/` 快捷聚焦）、多维度排序、卡片/列表双视图、三网延迟 Sparkline、账单剩余天数与剩余价值、服务器详情页（历史曲线 + IP 质量 / 解锁 / 三网回程追踪）。
@@ -99,6 +120,7 @@ Agent 只会执行 4 种任务：HTTP GET、ICMP Ping、TCP Ping（三网延迟/
 #### 主题仓库
 | 主题 | 风格 |
 | --- | --- |
+| 极简 `minimal`（默认） | Apple 风格：系统字体、浅灰画布 + 白色大圆角卡片、胶囊进度条与分段控件，三网延迟 / 丢包方块、三网去回程，深浅色自适应 |
 | 观测台 `observatory` | 暖调石墨 + 等高线背景 + 雷达概览，克制的仪表面板 |
 | 矩阵 `matrix` | 信息最全的彩色卡片：分色 CPU/内存/存储/负载、流量消耗与流量周期方块进度、三网回程与延迟丢包、卡片内展开「IP 能力」（各数据库使用类型 / 风险评分 / 流媒体解锁）|
 

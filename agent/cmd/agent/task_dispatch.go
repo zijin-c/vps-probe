@@ -56,8 +56,22 @@ func isReadOnlyTask(taskType uint64) bool {
 	return false
 }
 
+// isAllowedTask 在只读探测之外，额外放行一次性命令（TaskTypeExec）。
+// 命令任务总会被接收并回包：本机未开启 enable_command 时回一个明确的拒绝，
+// 让面板立即拿到结果而不是等到超时。终端、文件管理、NAT、远程改配置、
+// 远程升级等仍然硬性拒绝。
+func isAllowedTask(taskType uint64) bool {
+	return isReadOnlyTask(taskType) || taskType == model.TaskTypeExec
+}
+
+// commandAllowed 要求本机配置显式 enable_command: true，且未设置 disable_command_execute。
+// 该开关只能在被控机本地修改：远程读/改 Agent 配置的任务依旧被拒绝，面板无法替你打开。
+func commandAllowed(config *model.AgentConfig) bool {
+	return config != nil && config.EnableCommand && !config.DisableCommandExecute
+}
+
 func (e agentTaskExecution) dispatch(task *pb.Task) {
-	if !isReadOnlyTask(task.GetType()) {
+	if !isAllowedTask(task.GetType()) {
 		printf("只读模式，拒绝任务类型: %d", task.GetType())
 		return
 	}
@@ -106,13 +120,20 @@ func doTaskWithSnapshot(
 	task *pb.Task,
 ) *pb.TaskResult {
 	_ = parent
-	if !isReadOnlyTask(task.GetType()) {
+	if !isAllowedTask(task.GetType()) {
 		printf("只读模式，拒绝任务类型: %d", task.GetType())
 		return nil
 	}
 	result := &pb.TaskResult{Id: task.GetId(), Type: task.GetType()}
 	gates := taskFeatureGatesFrom(config)
 	switch task.GetType() {
+	case model.TaskTypeExec:
+		if !commandAllowed(config) {
+			mcpReply(result, model.ExecResult{ExitCode: -1, Error: "此 Agent 未开启命令执行：请在被控机 config.yml 中设置 enable_command: true 并重启 Agent"})
+			return result
+		}
+		printf("执行面板下发的命令 (task %d)", task.GetId())
+		handleExecTaskWithConfig(gates, task, result)
 	case model.TaskTypeHTTPGet:
 		handleHttpGetTaskWithConfig(gates, task, result)
 	case model.TaskTypeICMPPing:

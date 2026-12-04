@@ -298,6 +298,18 @@ export interface QualityStatus {
   since?: string
 }
 /** 首页卡片用的摘要 */
+/** 后台「执行命令」的返回（POST /probe/exec/:id） */
+export interface ExecResult {
+  exit_code: number
+  stdout: string
+  stderr: string
+  duration_ms: number
+  stdout_truncated?: boolean
+  stderr_truncated?: boolean
+  timed_out?: boolean
+  error?: string
+}
+
 export interface QualityBrief {
   routes?: Record<string, { label: string; premium?: boolean }>
   inbound?: Record<string, { label: string; premium?: boolean; guess?: boolean; method?: string }>

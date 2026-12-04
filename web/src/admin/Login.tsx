@@ -31,9 +31,9 @@ export default function Login({ siteName, onLogin }: { siteName?: string; onLogi
         <Radar servers={[]} />
         <div className="wordmark"><Mark /><span>{siteName || 'VPS 探针'}</span></div>
         <div className="login-quote">
-          <div className="eyebrow" style={{ marginBottom: 14 }}>Read-only observatory</div>
-          <h2>看得见每一台机器，<br /><em>却碰不到</em>任何一台。</h2>
-          <p>面板与 Agent 双侧移除了终端、命令与文件管理。这里只有观测，没有遥控。</p>
+          <div className="eyebrow" style={{ marginBottom: 14 }}>Fleet observatory</div>
+          <h2>看得见每一台机器，<br /><em>需要时</em>也能动一动。</h2>
+          <p>默认只观测；只有在被控机本地开启 enable_command 的服务器，管理员才能下发简单命令。没有终端与文件管理。</p>
         </div>
       </aside>
       <div className="login-side">

@@ -9,7 +9,7 @@ import DetailMatrix from '../themes/matrix/DetailMatrix'
 import { IBack } from '../components/icons'
 import { AnimNum, Ring, Seg, Sparkline } from '../components/ui'
 import { api, type IPInfo, type QualityPart, type QualityReport, type InboundItem, type RouteItem, type UnlockItem } from '../lib/api'
-import { priceText, splitTags } from '../lib/billing'
+import { priceText, splitTags, type Billing, type PlanData } from '../lib/billing'
 import { bytesParts, clsx, fmtAgo, fmtBytes, fmtDate, fmtUptime, latencyTone, maskIP, pct, toneVar } from '../lib/format'
 import { cycleTrafficMap, useLiveServers, useProbeMeta, useQuality, useServiceData, useSetting, useSignedIn, useTitle, type LatencyLine } from '../lib/hooks'
 
@@ -75,9 +75,7 @@ export default function ServerDetail() {
             </div>
           </div>
           <div className="hero-tags">
-            {priceText(b) && <span className="tag price-tag">{priceText(b)}</span>}
             {exp && <span className={clsx('tag', exp.tone !== 'neutral' && exp.tone)}>{exp.text}</span>}
-            {b.remainingValue && <span className="tag plain">余值 {b.remainingValue}</span>}
             {extras.map((t) => <span key={t} className="tag plain">{t}</span>)}
           </div>
         </section>
@@ -102,40 +100,29 @@ export default function ServerDetail() {
           </div>
         </section>
 
+        <BillCard b={b} startDate={bill.startDate} plan={plan} />
+
         <QualitySections id={id} report={report} reload={reload} signedIn={signedIn} />
+
+        <section className="sec sd-dev">
+          <div className="sec-h"><h2>设备</h2></div>
+          <dl className="glass dl dl2">
+            <dt>系统</dt><dd>{osLabel(h.platform)} {h.platform_version} <span className="muted">{h.arch}</span></dd>
+            <dt>虚拟化</dt><dd>{h.virtualization || '—'}</dd>
+            <dt>处理器</dt><dd className="wide">{h.cpu?.join(' / ') || '—'}</dd>
+            {h.gpu?.length ? <><dt>显卡</dt><dd className="wide">{h.gpu.join(' / ')}</dd></> : null}
+            <dt>内存 / Swap</dt><dd>{fmtBytes(h.mem_total)} / {fmtBytes(h.swap_total)}</dd>
+            <dt>硬盘</dt><dd>{fmtBytes(h.disk_total)}</dd>
+            <dt>开机时间</dt><dd>{h.boot_time ? fmtDate(new Date(h.boot_time * 1000), true) : '—'}</dd>
+            <dt>Agent</dt><dd className="mono">{h.version || '—'}</dd>
+            <dt>连接</dt><dd className="wide">TCP {st.tcp_conn_count ?? 0} · UDP {st.udp_conn_count ?? 0} · 进程 {st.process_count ?? 0}</dd>
+          </dl>
+        </section>
 
         <section className="sec sd-hist">
           <div className="sec-h"><h2>历史</h2></div>
           <HistoryPanel id={id} lines={lines} period={period} setPeriod={setPeriod} signedIn={signedIn}
             memTotal={h.mem_total} diskTotal={h.disk_total} tsdb={setting?.tsdb_enabled !== false} />
-        </section>
-
-        <section className="sec two sd-spec">
-          <div>
-            <div className="sec-h"><h2>设备</h2></div>
-            <dl className="glass dl">
-              <dt>系统</dt><dd>{osLabel(h.platform)} {h.platform_version} <span className="muted">{h.arch}</span></dd>
-              <dt>处理器</dt><dd>{h.cpu?.join(' / ') || '—'}</dd>
-              {h.gpu?.length ? <><dt>显卡</dt><dd>{h.gpu.join(' / ')}</dd></> : null}
-              <dt>虚拟化</dt><dd>{h.virtualization || '—'}</dd>
-              <dt>内存 / Swap</dt><dd>{fmtBytes(h.mem_total)} / {fmtBytes(h.swap_total)}</dd>
-              <dt>硬盘</dt><dd>{fmtBytes(h.disk_total)}</dd>
-              <dt>连接</dt><dd>TCP {st.tcp_conn_count ?? 0} · UDP {st.udp_conn_count ?? 0} · 进程 {st.process_count ?? 0}</dd>
-              <dt>开机时间</dt><dd>{h.boot_time ? fmtDate(new Date(h.boot_time * 1000), true) : '—'}</dd>
-              {h.version && <><dt>Agent</dt><dd className="mono">{h.version}</dd></>}
-            </dl>
-          </div>
-          <div>
-            <div className="sec-h"><h2>账单与套餐</h2></div>
-            <dl className="glass dl">
-              <dt>价格</dt><dd>{priceText(b) || '—'}{b.autoRenewal && <span className="muted"> · 自动续费</span>}</dd>
-              <dt>周期</dt><dd>{bill.startDate ? fmtDate(new Date(bill.startDate)) : '—'} → {b.permanent ? '永久' : fmtDate(b.end)}</dd>
-              <dt>剩余</dt><dd>{b.permanent ? '永久' : b.daysLeft != null ? `${Math.max(0, b.daysLeft)} 天` : '—'}{b.remainingValue && <span className="muted"> · 余值 {b.remainingValue}</span>}</dd>
-              <dt>带宽</dt><dd>{plan.bandwidth || '—'}</dd>
-              <dt>流量</dt><dd>{plan.trafficVol || '—'}{plan.trafficVol && <span className="muted"> · {plan.trafficType === '1' ? '单向计费' : '双向计费'}</span>}</dd>
-              <dt>IP</dt><dd>{[plan.IPv4 === '1' && 'IPv4', plan.IPv6 === '1' && 'IPv6'].filter(Boolean).join(' + ') || '—'}</dd>
-            </dl>
-          </div>
         </section>
 
         <footer className="foot"><span>{site}</span>{probeMeta.footer_text && <><span>·</span><span>{probeMeta.footer_text}</span></>}</footer>
@@ -152,7 +139,7 @@ function RingKpi({ k, p, s, cls }: { k: string; p: number; s: string; cls?: stri
           <div className="label">{k}</div>
           <div className="v" style={{ marginBottom: 0 }}><AnimNum value={p} format={(v) => `${v.toFixed(1)}%`} /></div>
         </div>
-        <Ring value={p} size={40} stroke={4.5} />
+        <Ring value={p} size={34} stroke={4} />
       </div>
       <div className="s">{s}</div>
     </div>
@@ -165,8 +152,53 @@ function SpeedKpi({ k, v, s, tone, cls }: { k: string; v: number; s: string; ton
     <div className={clsx('kpi glass', cls)}>
       <div className="label">{k}</div>
       <div className="v" style={{ color: `var(--${tone})`, marginBottom: 0 }}>{bytesParts(v)[0]}<small style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500, marginLeft: 3 }}>{u}/s</small></div>
-      <div className="s" style={{ marginTop: 18 }}>{s}</div>
+      <div className="s sd-speed-s">{s}</div>
     </div>
+  )
+}
+
+/** 账单与套餐：价格 + 剩余天数 + 本周期进度，下面四格套餐参数 */
+function BillCard({ b, startDate, plan }: { b: Billing; startDate?: string; plan: PlanData }) {
+  const price = priceText(b)
+  let start = startDate ? new Date(startDate) : undefined
+  if (b.end && b.cycleMonths > 0) {
+    const s = new Date(b.end)
+    s.setMonth(s.getMonth() - b.cycleMonths)
+    if (!start || isNaN(start.getTime()) || start < s) start = s
+  }
+  const span = b.end && start ? b.end.getTime() - start.getTime() : 0
+  const used = span > 0 ? Math.min(100, Math.max(0, ((Date.now() - start!.getTime()) / span) * 100)) : 0
+  const days = b.daysLeft != null ? Math.max(0, b.daysLeft) : undefined
+  const tone = days == null ? '' : days <= 7 ? 'bad' : days <= 30 ? 'warn' : 'ok'
+  const routes = splitTags(plan.networkRoute)
+  const ips = [plan.IPv4 === '1' && 'IPv4', plan.IPv6 === '1' && 'IPv6'].filter(Boolean).join(' + ')
+  return (
+    <section className="sec sd-bill">
+      <div className="sec-h"><h2>账单与套餐</h2>{b.autoRenewal && <span className="hint">自动续费</span>}</div>
+      <div className="glass bill">
+        <div className="bill-top">
+          <div className="bill-price">
+            {price ? <>{price.split(' / ')[0]}{price.includes(' / ') && <small> / {price.split(' / ')[1]}</small>}</> : <span className="muted">未填写价格</span>}
+            {b.remainingValue && <div className="bill-sub">剩余价值 {b.remainingValue}</div>}
+          </div>
+          <div className={clsx('bill-days', tone)}>
+            {b.permanent ? <b>永久</b> : days != null ? <><b>{days}</b><span>天后到期</span></> : <span className="muted">未填写到期</span>}
+          </div>
+        </div>
+        {span > 0 && (
+          <div className="bill-cycle">
+            <span className="bill-bar"><i className={tone} style={{ width: `${used}%` }} /></span>
+            <span className="bill-dates"><span>{fmtDate(start!)}</span><span>本周期已用 {used.toFixed(0)}%</span><span>{fmtDate(b.end!)}</span></span>
+          </div>
+        )}
+        <div className="bill-kv">
+          <div><span>带宽</span><b>{plan.bandwidth || '—'}</b></div>
+          <div><span>流量</span><b>{plan.trafficVol || '—'}{plan.trafficVol && <small>{plan.trafficType === '1' ? ' 单向' : ' 双向'}</small>}</b></div>
+          <div><span>IP</span><b>{ips || '—'}</b></div>
+          <div><span>线路</span><b title={routes.join(' / ')}>{routes.length ? routes.join(' · ') : '—'}</b></div>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -213,7 +245,7 @@ function QualitySections({ id, report, reload, signedIn }: { id: number; report?
   return (
     <>
       {signedIn && allNever && (
-        <div className="note info row" style={{ marginTop: 30, flexWrap: 'wrap' }}>
+        <div className="note info row" style={{ marginTop: 16, flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 220 }}>这台服务器还没做过线路与解锁检测。检测由 Agent 在本机完成，大约需要 1 分钟。</span>
           <button className="btn sm primary" onClick={runAll}>一键检测全部</button>
         </div>
@@ -253,18 +285,18 @@ function IPPanel({ ip }: { ip: IPInfo }) {
   const flags = [...new Set(sources.flatMap((x) => x.flags || []))]
   return (
     <div className="two">
-      <dl className="glass dl">
+      <dl className="glass dl dl2">
         <dt>地址</dt><dd className="mono">{ip.ip.includes('*') ? ip.ip : maskIP(ip.ip)}</dd>
-        <dt>类型</dt>
-        <dd className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {ip.ip_type === 'native' ? <span className="tag ok">原生 IP</span> : ip.ip_type === 'broadcast' ? <span className="tag warn">广播 IP</span> : <span className="tag plain">未知</span>}
-          {ip.reg_country && ip.country && <span className="muted" style={{ fontSize: 12 }}>注册地 {ip.reg_country} · 使用地 {ip.country}</span>}
-        </dd>
         <dt>ASN</dt><dd>{ip.asn ? <span className="mono">{ip.asn}</span> : '—'}</dd>
         <dt>组织</dt><dd>{ip.org || '—'}</dd>
         <dt>位置</dt><dd>{[ip.city, ip.country].filter(Boolean).join(', ') || '—'}</dd>
+        <dt>类型</dt>
+        <dd className="row wide" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {ip.ip_type === 'native' ? <span className="tag ok">原生 IP</span> : ip.ip_type === 'broadcast' ? <span className="tag warn">广播 IP</span> : <span className="tag plain">未知</span>}
+          {ip.reg_country && ip.country && <span className="muted" style={{ fontSize: 12 }}>注册地 {ip.reg_country} · 使用地 {ip.country}</span>}
+        </dd>
         <dt>标记</dt>
-        <dd className="wrap">{flags.length ? flags.map((f) => <span key={f} className={clsx('tag', f === 'hosting' ? 'plain' : 'bad')}>{FLAG_NAMES[f] || f}</span>) : <span className="ok">无代理 / VPN / Tor 标记</span>}</dd>
+        <dd className="wrap wide">{flags.length ? flags.map((f) => <span key={f} className={clsx('tag', f === 'hosting' ? 'plain' : 'bad')}>{FLAG_NAMES[f] || f}</span>) : <span className="ok">无代理 / VPN / Tor 标记</span>}</dd>
       </dl>
       <div className="glass table-wrap">
         <table className="t">
