@@ -458,3 +458,28 @@ func maskIP(ip string) string {
 	}
 	return ip
 }
+
+// QualityCountry 返回 Agent IP 质量检测得到的国家代码（小写两位，如 "us"），没有则为空。
+// 面板内置的 GeoIP 库查不到时（例如未打包真实数据库），用它作为国旗的兜底来源。
+func QualityCountry(serverID uint64) string {
+	qualityMu.Lock()
+	defer qualityMu.Unlock()
+	loadQualityLocked()
+	e := qualityData[serverID]
+	if e == nil {
+		return ""
+	}
+	for _, f := range []string{"ipv4", "ipv6"} {
+		raw, ok := e.Sections[f]
+		if !ok {
+			continue
+		}
+		var ip struct {
+			Country string `json:"country"`
+		}
+		if json.Unmarshal(raw, &ip) == nil && len(ip.Country) == 2 {
+			return strings.ToLower(ip.Country)
+		}
+	}
+	return ""
+}

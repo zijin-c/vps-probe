@@ -14,6 +14,7 @@ import (
 	"github.com/goccy/go-json"
 
 	"github.com/nezhahq/nezha/model"
+	"github.com/nezhahq/nezha/service/probe"
 	"github.com/nezhahq/nezha/service/rpc"
 	"github.com/nezhahq/nezha/service/singleton"
 )
@@ -271,6 +272,9 @@ func probeOpenServers(c *gin.Context) {
 		}
 		if s.GeoIP != nil {
 			item.CountryCode = s.GeoIP.CountryCode
+		}
+		if item.CountryCode == "" {
+			item.CountryCode = probe.QualityCountry(s.ID)
 		}
 		if h := rt.Host; h != nil {
 			item.Platform, item.Arch, item.AgentVer = h.Platform, h.Arch, h.Version

@@ -19,6 +19,7 @@ import (
 
 	"github.com/nezhahq/nezha/model"
 	"github.com/nezhahq/nezha/pkg/utils"
+	"github.com/nezhahq/nezha/service/probe"
 	"github.com/nezhahq/nezha/service/singleton"
 )
 
@@ -242,6 +243,9 @@ func filterServersForViewer(servers []*model.Server, viewerUserID uint64, viewer
 		var countryCode string
 		if server.GeoIP != nil {
 			countryCode = server.GeoIP.CountryCode
+		}
+		if countryCode == "" {
+			countryCode = probe.QualityCountry(server.ID) // 内置 GeoIP 查不到时用 IP 质量检测的结果
 		}
 		publicHost := runtime.Host
 		if publicHost != nil && !isOwnerOrAdmin {
