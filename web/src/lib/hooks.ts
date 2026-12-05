@@ -122,16 +122,19 @@ export function useServiceData(period = '1d', enabled = true) {
           for (const s of h.servers || []) {
             const pts = s.stats.data_points || []
             const total = s.stats.total_up + s.stats.total_down
+            // 兼容历史遗留的「有 status=1 但缺 delay(=0)」降采样桶，避免折线图锯齿和 0ms
+            const delayPts = pts.filter((p) => !p.status || p.delay > 0)
+            const lastPt = delayPts[delayPts.length - 1]
             const line: LatencyLine = {
               serviceId: h.service_id,
               name: h.service_name || sum.services?.[h.service_id]?.service_name || `监控 ${h.service_id}`,
-              latest: pts.length ? (pts[pts.length - 1].status ? pts[pts.length - 1].delay : null) : null,
+              latest: lastPt ? (lastPt.status ? lastPt.delay : null) : null,
               avg: s.stats.avg_delay,
               loss: total ? (s.stats.total_down * 100) / total : 0,
-              delays: pts.map((p) => (p.status ? p.delay : null)),
+              delays: delayPts.map((p) => (p.status ? p.delay : null)),
               status: pts.map((p) => p.status),
               losses: pts.map((p) => (p.status ? p.loss || 0 : 100)),
-              ts: pts.map((p) => p.ts),
+              ts: delayPts.map((p) => p.ts),
             }
             const arr = map.get(s.server_id) || []
             arr.push(line)

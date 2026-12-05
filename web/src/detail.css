@@ -52,6 +52,16 @@
 .sd-page .sd-ip .two > :last-child { flex: 1; }
 .sd-page .sd-lat > .glass { display: flex; flex-direction: column; }
 .sd-page .sd-lat .table-wrap { flex: 1; }
+.sd-page .lat-panel { display: flex; flex-direction: column; flex: 1; padding: 14px 16px 10px; gap: 10px; }
+.sd-page .lat-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sd-page .lat-item { background: var(--well); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-variant-numeric: tabular-nums; }
+.sd-page .lat-n { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-page .lat-n i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sd-page .lat-cur { font-size: 18px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; }
+.sd-page .lat-meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.sd-page .lat-meta .bad { color: var(--bad); }
+.sd-page .lat-chart { margin-top: auto; }
+.sd-page .lat-chart .legend { display: none; }
 .sd-page .table-wrap .t th, .sd-page .table-wrap .t td { padding-top: 7px; padding-bottom: 7px; }
 .sd-page .empty { padding: 18px !important; display: flex; align-items: center; justify-content: center; text-align: center; }
 .sd-page .chart-body { padding: 10px 14px 8px; }

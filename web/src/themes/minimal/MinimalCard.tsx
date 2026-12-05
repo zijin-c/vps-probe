@@ -125,7 +125,7 @@ export default function MinimalCard({ s, traffic, latency, brief }: CardProps) {
               <span className="c">{c}</span>
               <b className={clsx('ms', toneOfMs(l!.latest, base))}>{l!.latest != null ? Math.round(l!.latest) : '超时'}{l!.latest != null && <small>ms</small>}</b>
               <Pills values={l!.delays} base={base} mode="ms" />
-              <span className={clsx('loss', l!.loss >= 1 && 'bad')}>{l!.loss < 10 ? l!.loss.toFixed(0) : Math.round(l!.loss)}%</span>
+              <span className={clsx('loss', l!.loss >= 1 && 'bad')}>{l!.loss < 0.05 ? '0' : l!.loss < 10 ? l!.loss.toFixed(1) : Math.round(l!.loss)}%</span>
               <Pills values={l!.losses} base={base} mode="loss" n={12} />
             </div>
           ))}

@@ -6,8 +6,9 @@ import { Flag, OsLogo } from '../components/brand'
 import Topbar from '../components/Topbar'
 import { useSkin } from '../lib/theme'
 import DetailMatrix from '../themes/matrix/DetailMatrix'
+import { LineChart, seriesColor } from '../components/Chart'
 import { IBack } from '../components/icons'
-import { AnimNum, Ring, Seg, Sparkline } from '../components/ui'
+import { AnimNum, Ring, Seg } from '../components/ui'
 import { api, type IPInfo, type QualityPart, type QualityReport, type InboundItem, type RouteItem, type UnlockItem } from '../lib/api'
 import { priceText, splitTags, type Billing, type PlanData } from '../lib/billing'
 import { bytesParts, clsx, fmtAgo, fmtBytes, fmtDate, fmtUptime, latencyTone, maskIP, pct, toneVar } from '../lib/format'
@@ -96,7 +97,7 @@ export default function ServerDetail() {
           <div className="glass">
             {lines.length === 0
               ? <div className="empty" style={{ padding: 30 }}>还没有延迟监控。管理员可在后台「延迟监控」添加三网测速点。</div>
-              : skin === 'matrix' ? <DetailMatrix lines={lines} cc={s.country_code} spanHours={period === '7d' ? 168 : period === '30d' ? 720 : 24} /> : <LatencyTable lines={lines} />}
+              : skin === 'matrix' ? <DetailMatrix lines={lines} cc={s.country_code} spanHours={period === '7d' ? 168 : period === '30d' ? 720 : 24} /> : <LatencyPanel lines={lines} />}
           </div>
         </section>
 
@@ -202,23 +203,25 @@ function BillCard({ b, startDate, plan }: { b: Billing; startDate?: string; plan
   )
 }
 
-function LatencyTable({ lines }: { lines: LatencyLine[] }) {
+function LatencyPanel({ lines }: { lines: LatencyLine[] }) {
   return (
-    <div className="table-wrap">
-      <table className="t">
-        <thead><tr><th>线路</th><th style={{ width: '46%' }}>趋势</th><th className="r">当前</th><th className="r">平均</th><th className="r">丢包</th></tr></thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.serviceId}>
-              <td style={{ fontWeight: 550 }}>{l.name}</td>
-              <td style={{ minWidth: 140 }}><Sparkline values={l.delays} /></td>
-              <td className="r" style={{ fontWeight: 650, color: toneVar(latencyTone(l.latest)) }}>{l.latest != null ? `${Math.round(l.latest)} ms` : '超时'}</td>
-              <td className="r muted">{Math.round(l.avg)} ms</td>
-              <td className={clsx('r', l.loss >= 1 ? 'bad' : 'muted')}>{l.loss.toFixed(1)}%</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="lat-panel">
+      <div className="lat-summary">
+        {lines.map((l, i) => (
+          <div key={l.serviceId} className="lat-item">
+            <span className="lat-n"><i style={{ background: seriesColor(i) }} />{l.name}</span>
+            <b className="lat-cur" style={{ color: toneVar(latencyTone(l.latest)) }}>{l.latest != null ? `${Math.round(l.latest)} ms` : '超时'}</b>
+            <span className="lat-meta">均 {Math.round(l.avg)} ms · <span className={l.loss >= 1 ? 'bad' : ''}>丢 {l.loss < 0.05 ? '0' : l.loss < 10 ? l.loss.toFixed(1) : Math.round(l.loss)}%</span></span>
+          </div>
+        ))}
+      </div>
+      <div className="lat-chart">
+        <LineChart height={180} format={(v) => `${Math.round(v)}ms`} series={lines.map((l, i) => ({
+          name: l.name,
+          color: seriesColor(i),
+          points: l.delays.map((v, k) => ({ t: l.ts[k], v })),
+        }))} />
+      </div>
     </div>
   )
 }

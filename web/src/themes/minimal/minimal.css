@@ -322,7 +322,7 @@
 [data-theme="dark"] .ap-seg button.on { background: #636366; }
 
 .ap-lat { display: flex; flex-direction: column; gap: 5px; }
-.ap-lr { display: grid; grid-template-columns: 28px 46px minmax(0, 1fr) 26px minmax(0, .5fr); align-items: center; gap: 8px; height: 20px; font-variant-numeric: tabular-nums; }
+.ap-lr { display: grid; grid-template-columns: 28px 46px minmax(0, 1fr) 34px minmax(0, .5fr); align-items: center; gap: 8px; height: 20px; font-variant-numeric: tabular-nums; }
 .ap-lr .c { color: var(--fg-2); font-weight: 500; }
 .ap-lr .ms { font-weight: 600; font-size: 13px; letter-spacing: -.02em; white-space: nowrap; }
 .ap-lr .ms small { font-size: 10px; color: var(--muted); font-weight: 500; margin-left: 1px; }

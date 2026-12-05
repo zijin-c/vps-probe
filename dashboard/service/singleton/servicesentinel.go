@@ -877,26 +877,25 @@ func (ss *ServiceSentinel) processReport(r ReportData, serverShared *ServerClass
 		}
 		// 丢包按每一次 ping 统计：之前把 AvgPingCount 次合成一个点、过半成功就记成功，
 		// 默认 2 次时只有连续两次都失败才算丢包，零星丢包永远显示 0%。
-		// 现在每次 ping 单独写一条成败记录；延迟只对成功的 ping 求平均，失败的超时不拉低延迟。
+		// TSDB 模式下每次 ping 同时写成败和（成功时的）延迟，避免按 30s 降采样时
+		// 出现只有 status 没有 delay 的桶（导致前端显示 0ms 和假绿条）。
 		now := time.Now()
 		if TSDBEnabled() {
 			if err := TSDBShared.WriteServiceStatus(mh.GetId(), r.Reporter, now, mh.Successful); err != nil {
 				log.Printf("NEZHA>> Failed to save service monitor status to TSDB: %v", err)
 			}
-		}
-		ts.count++
-		if mh.Successful {
-			ts.successCount++
-			ts.ping = (ts.ping*float64(ts.successCount-1) + float64(mh.Delay)) / float64(ts.successCount)
-		}
-		if ts.count >= Conf.AvgPingCount {
-			if TSDBEnabled() {
-				if ts.successCount > 0 {
-					if err := TSDBShared.WriteServiceDelay(mh.GetId(), r.Reporter, now, ts.ping); err != nil {
-						log.Printf("NEZHA>> Failed to save service monitor delay to TSDB: %v", err)
-					}
+			if mh.Successful {
+				if err := TSDBShared.WriteServiceDelay(mh.GetId(), r.Reporter, now, float64(mh.Delay)); err != nil {
+					log.Printf("NEZHA>> Failed to save service monitor delay to TSDB: %v", err)
 				}
-			} else {
+			}
+		} else {
+			ts.count++
+			if mh.Successful {
+				ts.successCount++
+				ts.ping = (ts.ping*float64(ts.successCount-1) + float64(mh.Delay)) / float64(ts.successCount)
+			}
+			if ts.count >= Conf.AvgPingCount {
 				ss.saveServiceHistory(&model.ServiceHistory{
 					CreatedAt: now, // the row is stored later
 					ServiceID: mh.GetId(),
@@ -906,12 +905,12 @@ func (ss *ServiceSentinel) processReport(r ReportData, serverShared *ServerClass
 					Data:      mh.Data,
 					ServerID:  r.Reporter,
 				})
+				ts.count = 0
+				ts.ping = 0
+				ts.successCount = 0
 			}
-			ts.count = 0
-			ts.ping = 0
-			ts.successCount = 0
+			serviceTcpMap[r.Reporter] = ts
 		}
-		serviceTcpMap[r.Reporter] = ts
 	} else {
 		if TSDBEnabled() {
 			if err := TSDBShared.WriteServiceMetrics(&tsdb.ServiceMetrics{
