@@ -55,6 +55,7 @@ export default function Home() {
   const traffic = useMemo(() => cycleTrafficMap(summary.cycle_transfer_stats, aliyunTraffic), [summary, aliyunTraffic])
   const [groups, setGroups] = useState<ServerGroup[]>([])
   const [filter, setFilter] = useState<Filter>('all')
+  const [region, setRegion] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<SortKey>(() => pref('probe-sort', 'default', SORT_KEYS))
   const [view, setView] = useState<'grid' | 'list'>(() => pref('probe-view', 'grid', ['grid', 'list'] as const))
@@ -102,6 +103,7 @@ export default function Home() {
       if (members && !members.has(s.id)) return false
       if (filter === 'online' && !s.online) return false
       if (filter === 'offline' && s.online) return false
+      if (region && ((s.country_code || '').toLowerCase() || '—') !== region) return false
       if (!kw) return true
       const routes = Object.values(briefs[s.id]?.routes || {}).map((r) => r.label).join(' ')
       return `${s.name} ${s.note.planDataMod?.networkRoute || ''} ${routes}`.toLowerCase().includes(kw)
@@ -117,7 +119,7 @@ export default function Home() {
     list = [...list].sort(by[sort] || by.default)
     // 离线的始终沉底
     return [...list.filter((s) => s.online), ...list.filter((s) => !s.online)]
-  }, [servers, groups, filter, q, sort, traffic, briefs])
+  }, [servers, groups, filter, region, q, sort, traffic, briefs])
 
   const filters: { value: Filter; label: React.ReactNode }[] = [
     { value: 'all', label: <>全部<span className="n">{servers.length}</span></> },
@@ -141,7 +143,7 @@ export default function Home() {
             <button className="btn sm" onClick={exitPreview}>退出预览</button>
           </div>
         )}
-        {themeDef.id === 'minimal' ? <MinimalDeck servers={servers} byServer={byServer} loaded={loaded} filter={filter} setFilter={setFilter} /> : (
+        {themeDef.id === 'minimal' ? <MinimalDeck servers={servers} byServer={byServer} loaded={loaded} filter={filter} setFilter={setFilter} region={region} setRegion={setRegion} /> : (
         <section className="deck">
           <div className="deck-l">
             <div className="eyebrow deck-eyebrow"><span className="tick" />{isMatrix ? 'Signal matrix' : 'Fleet status'}<span className="sep">/</span>节点总览</div>

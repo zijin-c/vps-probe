@@ -17,6 +17,8 @@ interface Props {
   loaded: boolean
   filter: Filter
   setFilter: (f: Filter) => void
+  region: string | null
+  setRegion: (r: string | null) => void
 }
 
 const HIST = 48
@@ -45,7 +47,7 @@ function Bar({ p, tone }: { p: number; tone: string }) {
   return <span className={clsx('apd-bar', tone)}><i style={{ width: `${Math.min(100, Math.max(p > 0 ? 2 : 0, p))}%` }} /></span>
 }
 
-export default function MinimalDeck({ servers, byServer, loaded, filter, setFilter }: Props) {
+export default function MinimalDeck({ servers, byServer, loaded, filter, setFilter, region, setRegion }: Props) {
   const nav = useNavigate()
   const online = servers.filter((s) => s.online)
   const offline = servers.length - online.length
@@ -146,15 +148,34 @@ export default function MinimalDeck({ servers, byServer, loaded, filter, setFilt
         </div>
 
         <div className="apd-panel apd-geo">
-          <div className="apd-ph">地区分布<span>{servers.length} 台</span></div>
+          <div className="apd-ph">
+            地区分布
+            <span>
+              {region ? (
+                <button type="button" className="apd-geo-clear" onClick={() => setRegion(null)}>
+                  已选 {region === '—' ? '未知' : region.toUpperCase()} · 清除
+                </button>
+              ) : `${servers.length} 台`}
+            </span>
+          </div>
           <div className="apd-flags">
-            {regions.map(([cc, r]) => (
-              <span key={cc} className={clsx('apd-fl', r.on < r.n && 'part')} title={`${cc.toUpperCase()} · ${r.on}/${r.n} 在线`}>
-                {cc !== '—' ? <Flag code={cc} className="f" /> : <i className="f none" />}
-                <em>{cc !== '—' ? cc.toUpperCase() : '未知'}</em>
-                <b>{r.n}</b>
-              </span>
-            ))}
+            {regions.map(([cc, r]) => {
+              const active = region === cc
+              return (
+                <button
+                  key={cc}
+                  type="button"
+                  className={clsx('apd-fl', r.on < r.n && 'part', active && 'on')}
+                  aria-pressed={active}
+                  title={`${cc === '—' ? '未知地区' : cc.toUpperCase()} · ${r.on}/${r.n} 在线 · ${active ? '点击取消筛选' : '点击只看该地区'}`}
+                  onClick={() => setRegion(active ? null : cc)}
+                >
+                  {cc !== '—' ? <Flag code={cc} className="f" /> : <i className="f none" />}
+                  <em>{cc !== '—' ? cc.toUpperCase() : '未知'}</em>
+                  <b>{r.n}</b>
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>
