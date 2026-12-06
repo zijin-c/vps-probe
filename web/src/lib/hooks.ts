@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   api, getService, getServiceHistory, getSetting, isOnline, subscribeServers,
-  type CycleStats, type QualityBrief, type QualityReport, type ServiceResponse, type Setting, type StreamServer,
+  type AliyunPublicTrafficEntry, type CycleStats, type QualityBrief, type QualityReport, type ServiceResponse, type Setting, type StreamServer,
 } from './api'
 import { parseBilling, parseNote, type Billing, type PublicNote } from './billing'
 
@@ -166,8 +166,11 @@ export interface CycleTraffic {
   rule: string
 }
 
-/** 每台服务器的周期流量：多条规则命中时取配额最小的 */
-export function cycleTrafficMap(stats?: Record<string, CycleStats>): Map<number, CycleTraffic> {
+/** 每台服务器的周期流量：多条规则命中时取配额最小的；若绑定了阿里云 CDT 则合并进去 */
+export function cycleTrafficMap(
+  stats?: Record<string, CycleStats>,
+  aliyun?: Record<string, AliyunPublicTrafficEntry>,
+): Map<number, CycleTraffic> {
   const m = new Map<number, CycleTraffic>()
   for (const st of Object.values(stats || {})) {
     for (const [sid, used] of Object.entries(st.transfer || {})) {
@@ -178,7 +181,35 @@ export function cycleTrafficMap(stats?: Record<string, CycleStats>): Map<number,
       }
     }
   }
+  for (const [sid, entry] of Object.entries(aliyun || {})) {
+    const id = Number(sid)
+    if (!id || !entry || entry.limit <= 0) continue
+    m.set(id, {
+      used: entry.used,
+      limit: entry.limit,
+      from: new Date(entry.from),
+      to: new Date(entry.to),
+      rule: entry.rule || '阿里云 CDT',
+    })
+  }
   return m
+}
+
+/** 前台读取已关联阿里云 ECS 服务器的 CDT 流量进度（每 5 分钟刷新） */
+export function useAliyunPublicTraffic(): Record<string, AliyunPublicTrafficEntry> {
+  const [data, setData] = useState<Record<string, AliyunPublicTrafficEntry>>({})
+  useEffect(() => {
+    let alive = true
+    const load = () => {
+      api<Record<string, AliyunPublicTrafficEntry>>('/probe/aliyun/traffic')
+        .then((r) => alive && setData(r || {}))
+        .catch(() => {})
+    }
+    load()
+    const t = setInterval(load, 300_000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+  return data
 }
 
 /**

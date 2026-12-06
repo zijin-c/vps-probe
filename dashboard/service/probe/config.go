@@ -62,6 +62,7 @@ type Config struct {
 	Backup   BackupConf   `yaml:"backup"`
 	Quality  QualityConf  `yaml:"quality"`
 	History  HistoryConf  `yaml:"history"`
+	Aliyun   AliyunConf   `yaml:"aliyun"`
 }
 
 const (
@@ -122,6 +123,15 @@ func defaultConfig() Config {
 			IncludeHistory: false,
 		},
 		Quality: QualityConf{IntervalHours: 24},
+		Aliyun: AliyunConf{
+			Regions:          []string{defaultAliyunRegion},
+			BillingEndpoint:  defaultAliyunBillingEndpoint,
+			CDTFreeGB:        defaultAliyunCDTFreeGB,
+			IntervalMinutes:  defaultAliyunIntervalMin,
+			CDTAlertPercents: []int{80, 90, 95},
+			ExposeTraffic:    true,
+			Bindings:         map[string]uint64{},
+		},
 	}
 }
 
@@ -206,9 +216,31 @@ func Init(dir string) error {
 	if c.History.RetentionDays <= 0 {
 		c.History.RetentionDays = 30
 	}
+	if v := strings.TrimSpace(os.Getenv("PROBE_ALIYUN_AK")); v != "" {
+		c.Aliyun.AccessKeyID = v
+	}
+	if v := strings.TrimSpace(os.Getenv("PROBE_ALIYUN_SK")); v != "" {
+		c.Aliyun.AccessKeySecret = v
+	}
+	if len(c.Aliyun.Regions) == 0 {
+		c.Aliyun.Regions = []string{defaultAliyunRegion}
+	}
+	if strings.TrimSpace(c.Aliyun.BillingEndpoint) == "" {
+		c.Aliyun.BillingEndpoint = defaultAliyunBillingEndpoint
+	}
+	if c.Aliyun.CDTFreeGB <= 0 {
+		c.Aliyun.CDTFreeGB = defaultAliyunCDTFreeGB
+	}
+	if c.Aliyun.IntervalMinutes < 5 {
+		c.Aliyun.IntervalMinutes = defaultAliyunIntervalMin
+	}
+	if c.Aliyun.Bindings == nil {
+		c.Aliyun.Bindings = map[string]uint64{}
+	}
 	confMu.Lock()
 	conf = c
 	confMu.Unlock()
+	loadAliyunCache()
 	return nil
 }
 
@@ -254,6 +286,21 @@ type ConfigView struct {
 		HasAbuseIPDBKey   bool `json:"has_abuseipdb_key"`
 		HasIP2LocationKey bool `json:"has_ip2location_key"`
 	} `json:"quality"`
+	Aliyun struct {
+		Enabled            bool              `json:"enabled"`
+		HasAccessKeyID     bool              `json:"has_access_key_id"`
+		AccessKeyIDMasked  string            `json:"access_key_id_masked"`
+		HasAccessKeySecret bool              `json:"has_access_key_secret"`
+		Regions            []string          `json:"regions"`
+		InstanceIDs        []string          `json:"instance_ids"`
+		BillingEndpoint    string            `json:"billing_endpoint"`
+		CDTFreeGB          float64           `json:"cdt_free_gb"`
+		IntervalMinutes    int               `json:"interval_minutes"`
+		CDTAlertPercents   []int             `json:"cdt_alert_percents"`
+		BalanceAlertBelow  float64           `json:"balance_alert_below"`
+		ExposeTraffic      bool              `json:"expose_traffic"`
+		Bindings           map[string]uint64 `json:"bindings"`
+	} `json:"aliyun"`
 }
 
 // ConfigPatch 是后台提交的配置更新。密钥字段留空表示保持原值，传 "-" 表示清空。
@@ -290,6 +337,20 @@ type ConfigPatch struct {
 		AbuseIPDBKey   *string `json:"abuseipdb_key"`
 		IP2LocationKey *string `json:"ip2location_key"`
 	} `json:"quality"`
+	Aliyun *struct {
+		Enabled           *bool              `json:"enabled"`
+		AccessKeyID       *string            `json:"access_key_id"`
+		AccessKeySecret   *string            `json:"access_key_secret"`
+		Regions           *[]string          `json:"regions"`
+		InstanceIDs       *[]string          `json:"instance_ids"`
+		BillingEndpoint   *string            `json:"billing_endpoint"`
+		CDTFreeGB         *float64           `json:"cdt_free_gb"`
+		IntervalMinutes   *int               `json:"interval_minutes"`
+		CDTAlertPercents  *[]int             `json:"cdt_alert_percents"`
+		BalanceAlertBelow *float64           `json:"balance_alert_below"`
+		ExposeTraffic     *bool              `json:"expose_traffic"`
+		Bindings          *map[string]uint64 `json:"bindings"`
+	} `json:"aliyun"`
 }
 
 func GetConfigView() ConfigView {
@@ -330,6 +391,43 @@ func GetConfigView() ConfigView {
 	v.Quality.HasIPInfoToken = c.Quality.IPInfoToken != ""
 	v.Quality.HasAbuseIPDBKey = c.Quality.AbuseIPDBKey != ""
 	v.Quality.HasIP2LocationKey = c.Quality.IP2LocationKey != ""
+
+	v.Aliyun.Enabled = c.Aliyun.Enabled
+	v.Aliyun.HasAccessKeyID = c.Aliyun.AccessKeyID != ""
+	v.Aliyun.AccessKeyIDMasked = maskAccessKeyID(c.Aliyun.AccessKeyID)
+	v.Aliyun.HasAccessKeySecret = c.Aliyun.AccessKeySecret != ""
+	v.Aliyun.Regions = append([]string{}, c.Aliyun.Regions...)
+	if v.Aliyun.Regions == nil {
+		v.Aliyun.Regions = []string{defaultAliyunRegion}
+	}
+	v.Aliyun.InstanceIDs = append([]string{}, c.Aliyun.InstanceIDs...)
+	if v.Aliyun.InstanceIDs == nil {
+		v.Aliyun.InstanceIDs = []string{}
+	}
+	v.Aliyun.BillingEndpoint = c.Aliyun.BillingEndpoint
+	if v.Aliyun.BillingEndpoint == "" {
+		v.Aliyun.BillingEndpoint = defaultAliyunBillingEndpoint
+	}
+	v.Aliyun.CDTFreeGB = c.Aliyun.CDTFreeGB
+	if v.Aliyun.CDTFreeGB <= 0 {
+		v.Aliyun.CDTFreeGB = defaultAliyunCDTFreeGB
+	}
+	v.Aliyun.IntervalMinutes = c.Aliyun.IntervalMinutes
+	if v.Aliyun.IntervalMinutes < 5 {
+		v.Aliyun.IntervalMinutes = defaultAliyunIntervalMin
+	}
+	v.Aliyun.CDTAlertPercents = append([]int{}, c.Aliyun.CDTAlertPercents...)
+	if v.Aliyun.CDTAlertPercents == nil {
+		v.Aliyun.CDTAlertPercents = []int{}
+	}
+	v.Aliyun.BalanceAlertBelow = c.Aliyun.BalanceAlertBelow
+	v.Aliyun.ExposeTraffic = c.Aliyun.ExposeTraffic
+	v.Aliyun.Bindings = map[string]uint64{}
+	for k, sid := range c.Aliyun.Bindings {
+		if sid > 0 {
+			v.Aliyun.Bindings[k] = sid
+		}
+	}
 	return v
 }
 
@@ -473,6 +571,83 @@ func SaveConfigPatch(p ConfigPatch) (needRestart bool, err error) {
 		applySecretPatch(&c.Quality.IPInfoToken, q.IPInfoToken)
 		applySecretPatch(&c.Quality.AbuseIPDBKey, q.AbuseIPDBKey)
 		applySecretPatch(&c.Quality.IP2LocationKey, q.IP2LocationKey)
+	}
+	if p.Aliyun != nil {
+		a := p.Aliyun
+		if a.Enabled != nil {
+			c.Aliyun.Enabled = *a.Enabled
+		}
+		applySecretPatch(&c.Aliyun.AccessKeyID, a.AccessKeyID)
+		applySecretPatch(&c.Aliyun.AccessKeySecret, a.AccessKeySecret)
+		if a.Regions != nil {
+			var rs []string
+			for _, r := range *a.Regions {
+				if r = strings.TrimSpace(r); r != "" {
+					rs = append(rs, r)
+				}
+			}
+			if len(rs) == 0 {
+				rs = []string{defaultAliyunRegion}
+			}
+			c.Aliyun.Regions = rs
+		}
+		if a.InstanceIDs != nil {
+			var ids []string
+			for _, id := range *a.InstanceIDs {
+				if id = strings.TrimSpace(id); id != "" {
+					ids = append(ids, id)
+				}
+			}
+			c.Aliyun.InstanceIDs = ids
+		}
+		if a.BillingEndpoint != nil {
+			ep := strings.TrimSpace(*a.BillingEndpoint)
+			ep = strings.TrimPrefix(ep, "https://")
+			ep = strings.TrimPrefix(ep, "http://")
+			ep = strings.TrimRight(ep, "/")
+			if ep == "" {
+				ep = defaultAliyunBillingEndpoint
+			}
+			c.Aliyun.BillingEndpoint = ep
+		}
+		if a.CDTFreeGB != nil {
+			gb := *a.CDTFreeGB
+			if gb <= 0 {
+				gb = defaultAliyunCDTFreeGB
+			}
+			c.Aliyun.CDTFreeGB = gb
+		}
+		if a.IntervalMinutes != nil {
+			iv := *a.IntervalMinutes
+			if iv < 5 {
+				iv = 5
+			} else if iv > 1440 {
+				iv = 1440
+			}
+			c.Aliyun.IntervalMinutes = iv
+		}
+		if a.CDTAlertPercents != nil {
+			c.Aliyun.CDTAlertPercents = append([]int{}, (*a.CDTAlertPercents)...)
+		}
+		if a.BalanceAlertBelow != nil {
+			v := *a.BalanceAlertBelow
+			if v < 0 {
+				v = 0
+			}
+			c.Aliyun.BalanceAlertBelow = v
+		}
+		if a.ExposeTraffic != nil {
+			c.Aliyun.ExposeTraffic = *a.ExposeTraffic
+		}
+		if a.Bindings != nil {
+			bm := map[string]uint64{}
+			for k, sid := range *a.Bindings {
+				if k = strings.TrimSpace(k); k != "" && sid > 0 {
+					bm[k] = sid
+				}
+			}
+			c.Aliyun.Bindings = bm
+		}
 	}
 
 	raw, err := yaml.Marshal(&c)

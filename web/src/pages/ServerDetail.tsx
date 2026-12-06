@@ -12,7 +12,7 @@ import { AnimNum, Ring, Seg } from '../components/ui'
 import { api, type IPInfo, type QualityPart, type QualityReport, type InboundItem, type RouteItem, type UnlockItem } from '../lib/api'
 import { priceText, splitTags, type Billing, type PlanData } from '../lib/billing'
 import { bytesParts, clsx, fmtAgo, fmtBytes, fmtDate, fmtUptime, latencyTone, maskIP, pct, toneVar } from '../lib/format'
-import { cycleTrafficMap, useLiveServers, useProbeMeta, useQuality, useServiceData, useSetting, useSignedIn, useTitle, type LatencyLine } from '../lib/hooks'
+import { cycleTrafficMap, useAliyunPublicTraffic, useLiveServers, useProbeMeta, useQuality, useServiceData, useSetting, useSignedIn, useTitle, type LatencyLine } from '../lib/hooks'
 
 
 export default function ServerDetail() {
@@ -26,7 +26,8 @@ export default function ServerDetail() {
   useTitle(s ? `${s.name} · ${site}` : site)
   const [period, setPeriod] = useState<Period>('1d')
   const { summary, byServer } = useServiceData(period)
-  const traffic = useMemo(() => cycleTrafficMap(summary.cycle_transfer_stats).get(id), [summary, id])
+  const aliyunTraffic = useAliyunPublicTraffic()
+  const traffic = useMemo(() => cycleTrafficMap(summary.cycle_transfer_stats, aliyunTraffic).get(id), [summary, aliyunTraffic, id])
   const { report, reload } = useQuality(id)
   const lines = byServer.get(id) || []
   const { skin } = useSkin()

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { IDownload, IExternal, IRefresh, IServer, ISliders } from '../components/icons'
+import { ICloud, IDownload, IExternal, IRefresh, IServer, ISliders } from '../components/icons'
 import { Meter, useToast } from '../components/ui'
 import { expiryText } from '../components/ServerCard'
 import {
   api, getService, isOnline,
-  type ProbeConfigView, type ServerRow, type ServiceResponse,
+  type AliyunSnapshot, type ProbeConfigView, type ServerRow, type ServiceResponse,
 } from '../lib/api'
 import { parseBilling, parseNote, priceText } from '../lib/billing'
 import { clsx, fmtAgo, fmtBytes, toneVar } from '../lib/format'
@@ -18,6 +18,7 @@ export default function Overview() {
   const [servers, setServers] = useState<ServerRow[] | null>(null)
   const [svc, setSvc] = useState<ServiceResponse | null>(null)
   const [probeCfg, setProbeCfg] = useState<ProbeConfigView | null>(null)
+  const [aliyunSnap, setAliyunSnap] = useState<AliyunSnapshot | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [downloading, setDownloading] = useState(false)
 
@@ -26,6 +27,7 @@ export default function Overview() {
     api<ServerRow[]>('/server').then((d) => setServers(d || [])).catch(() => setServers([]))
     getService().then(setSvc).catch(() => setSvc({}))
     api<ProbeConfigView>('/probe/config').then(setProbeCfg).catch(() => setProbeCfg(null))
+    api<AliyunSnapshot | null>('/probe/aliyun').then(setAliyunSnap).catch(() => setAliyunSnap(null))
   }, [])
 
   useEffect(() => { load() }, [load])
@@ -228,6 +230,43 @@ export default function Overview() {
             ))}
           </div>
         </section>
+
+        {probeCfg?.aliyun?.enabled && (
+          <section className="glass card-pad" style={{ gridColumn: '1 / -1' }}>
+            <div className="row" style={{ marginBottom: 12 }}>
+              <h3 className="sec-title" style={{ margin: 0 }}>阿里云概览</h3>
+              {aliyunSnap?.updated_at && <span className="muted" style={{ fontSize: 12 }}>更新于 {fmtAgo(aliyunSnap.updated_at)}</span>}
+              <span className="spacer" />
+              <Link to="/dashboard/aliyun" className="btn xs ghost"><ICloud />查看详情</Link>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+              <div>
+                <div className="muted" style={{ fontSize: 12 }}>账户可用余额</div>
+                <div className="tnum" style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>
+                  {aliyunSnap?.balance ? `${aliyunSnap.balance.available_amount_raw} ${aliyunSnap.balance.currency || 'USD'}` : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="muted" style={{ fontSize: 12 }}>本月账单{aliyunSnap?.bill?.billing_cycle ? `（${aliyunSnap.bill.billing_cycle}）` : ''}</div>
+                <div className="tnum" style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>
+                  {aliyunSnap?.bill ? `${aliyunSnap.bill.total_pretax.toFixed(2)} ${aliyunSnap.bill.currency || aliyunSnap?.balance?.currency || 'USD'}` : '—'}
+                </div>
+              </div>
+              <div style={{ gridColumn: 'span 2' }}>
+                <div className="row" style={{ fontSize: 12, marginBottom: 6 }}>
+                  <span className="muted">CDT 免费公网流量（非中国内地共享）</span>
+                  <span className="spacer" />
+                  <span className="tnum">
+                    {aliyunSnap?.cdt
+                      ? `${fmtBytes(aliyunSnap.cdt.non_mainland_bytes)} / ${aliyunSnap.cdt.free_gb} GB（剩余 ${fmtBytes(aliyunSnap.cdt.remaining_bytes)}）`
+                      : '等待刷新'}
+                  </span>
+                </div>
+                <Meter value={aliyunSnap?.cdt?.used_percent || 0} tone={(aliyunSnap?.cdt?.used_percent || 0) >= 90 ? 'bad' : (aliyunSnap?.cdt?.used_percent || 0) >= 75 ? 'warn' : 'ok'} />
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="glass card-pad" style={{ gridColumn: '1 / -1' }}>
           <div className="row" style={{ marginBottom: 14 }}>

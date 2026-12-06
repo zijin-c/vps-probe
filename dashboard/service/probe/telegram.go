@@ -130,6 +130,7 @@ var commands = []struct{ cmd, desc string }{
 	{"status", "单台详情：/status 名称关键字"},
 	{"traffic", "周期流量用量"},
 	{"expire", "续费/到期一览"},
+	{"aliyun", "阿里云余额、账单、CDT 流量与 ECS"},
 	{"backup", "立即备份并发送文件"},
 	{"id", "查看当前 chat id"},
 	{"help", "帮助"},
@@ -209,6 +210,8 @@ func (b *bot) handle(chatID int64, text string) {
 		b.send(chatID, renderTraffic(collectServers(now)))
 	case "expire":
 		b.send(chatID, renderExpire(collectServers(now), now))
+	case "aliyun":
+		b.send(chatID, formatAliyunTelegramSummary())
 	case "backup":
 		b.send(chatID, "正在生成备份…")
 		path, err := BackupToDir(getConf().Backup.IncludeHistory, getConf().Backup.Keep)
@@ -539,6 +542,7 @@ func loop(b *bot, st *notifyState) {
 	started := time.Now()
 	online := map[uint64]bool{}
 	lastDay := map[string]string{}
+	var lastAliyunRefresh time.Time
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
 	for now := range tick.C {
@@ -603,6 +607,9 @@ func loop(b *bot, st *notifyState) {
 				}
 			}
 		}
+
+		// 阿里云定时轮询与告警（CDT 流量阈值 / 余额不足）
+		checkAliyunAndAlert(b, st, &lastAliyunRefresh, now)
 
 		// 每日自动备份
 		if c.Backup.Daily && local.Hour() >= c.Backup.Hour && lastDay["backup"] != today {

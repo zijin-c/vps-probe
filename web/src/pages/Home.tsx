@@ -13,7 +13,7 @@ import MatrixEmblem from '../themes/matrix/MatrixEmblem'
 import MinimalDeck from '../themes/minimal/MinimalDeck'
 import { priceText } from '../lib/billing'
 import { bytesParts, clsx, fmtBytes, fmtSpeed, pct, toneVar } from '../lib/format'
-import { cycleTrafficMap, useLiveServers, useProbeMeta, useQualitySummary, useServiceData, useSetting, useTitle, type LiveServer } from '../lib/hooks'
+import { cycleTrafficMap, useAliyunPublicTraffic, useLiveServers, useProbeMeta, useQualitySummary, useServiceData, useSetting, useTitle, type LiveServer } from '../lib/hooks'
 
 type SortKey = 'default' | 'name' | 'cpu' | 'expire' | 'traffic'
 type Filter = 'all' | 'online' | 'offline' | `g${number}`
@@ -51,7 +51,8 @@ export default function Home() {
   const { servers, viewers, connected, loaded } = useLiveServers()
   const { summary, byServer } = useServiceData()
   const briefs = useQualitySummary()
-  const traffic = useMemo(() => cycleTrafficMap(summary.cycle_transfer_stats), [summary])
+  const aliyunTraffic = useAliyunPublicTraffic()
+  const traffic = useMemo(() => cycleTrafficMap(summary.cycle_transfer_stats, aliyunTraffic), [summary, aliyunTraffic])
   const [groups, setGroups] = useState<ServerGroup[]>([])
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')

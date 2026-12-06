@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Mark, ThemeButton } from '../components/Topbar'
 import {
-  IArchive, IBell, IEye, IGrid, IHome, IKey, ILayers, ILogout, IMenu, IPulse, ISend, IServer, ISettings, ISliders, ITopology, IUser, IX,
+  IArchive, IBell, ICloud, IEye, IGrid, IHome, IKey, ILayers, ILogout, IMenu, IPulse, ISend, IServer, ISettings, ISliders, ITopology, IUser, IX,
 } from '../components/icons'
 import { api, getSetting, type Profile, type Setting } from '../lib/api'
 import { useTitle } from '../lib/hooks'
@@ -21,6 +21,7 @@ import Backup from './Backup'
 import Account from './Account'
 import TopologyAdmin from './Topology'
 import Accounts from './Accounts'
+import Aliyun from './Aliyun'
 import OpenAPI from './OpenAPI'
 
 const NAV: { group: string; items: { to: string; label: string; icon: typeof IServer }[] }[] = [
@@ -29,6 +30,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: typeof ISe
   ] },
   { group: '监控', items: [
     { to: 'servers', label: '服务器', icon: IServer },
+    { to: 'aliyun', label: '阿里云', icon: ICloud },
     { to: 'groups', label: '分组', icon: ILayers },
     { to: 'monitors', label: '延迟监控', icon: IPulse },
   ] },
@@ -130,6 +132,7 @@ export default function Admin() {
                 <Route index element={<Navigate to="overview" replace />} />
                 <Route path="overview" element={<Overview />} />
                 <Route path="servers" element={<Servers />} />
+                <Route path="aliyun" element={<Aliyun />} />
                 <Route path="groups" element={<Groups />} />
                 <Route path="monitors" element={<Monitors />} />
                 <Route path="topology" element={<TopologyAdmin />} />

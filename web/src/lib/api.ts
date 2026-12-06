@@ -235,6 +235,104 @@ export interface ProbeConfigView {
     has_abuseipdb_key: boolean
     has_ip2location_key: boolean
   }
+  aliyun?: {
+    enabled: boolean
+    has_access_key_id: boolean
+    access_key_id_masked: string
+    has_access_key_secret: boolean
+    regions: string[]
+    instance_ids: string[]
+    billing_endpoint: string
+    cdt_free_gb: number
+    interval_minutes: number
+    cdt_alert_percents: number[]
+    balance_alert_below: number
+    expose_traffic: boolean
+    bindings: Record<string, number>
+  }
+}
+
+export interface AliyunECSInstance {
+  instance_id: string
+  instance_name: string
+  region_id: string
+  zone_id: string
+  status: string
+  instance_type: string
+  cpu: number
+  memory_mb: number
+  os_name: string
+  charge_type: string
+  expired_time: string
+  creation_time: string
+  public_ips?: string[]
+  bandwidth_out_mbps: number
+  server_id?: number
+  server_name?: string
+  auto_matched?: boolean
+}
+
+export interface AliyunBalance {
+  available_amount: number
+  available_amount_raw: string
+  available_cash_amount: string
+  credit_amount: string
+  currency: string
+}
+
+export interface AliyunBillItem {
+  product_code: string
+  product_name: string
+  product_detail: string
+  pretax_amount: number
+  payment_amount: number
+  currency: string
+}
+
+export interface AliyunBillOverview {
+  billing_cycle: string
+  currency: string
+  total_pretax: number
+  total_payment: number
+  total_coupon: number
+  total_outstanding: number
+  items?: AliyunBillItem[]
+}
+
+export interface AliyunCDTDetail {
+  business_region_id: string
+  isp_type: string
+  traffic_bytes: number
+  non_mainland: boolean
+}
+
+export interface AliyunCDTUsage {
+  billing_cycle: string
+  free_gb: number
+  limit_bytes: number
+  non_mainland_bytes: number
+  mainland_bytes: number
+  total_bytes: number
+  remaining_bytes: number
+  used_percent: number
+  details?: AliyunCDTDetail[]
+}
+
+export interface AliyunSnapshot {
+  updated_at: string
+  instances?: AliyunECSInstance[]
+  balance?: AliyunBalance
+  bill?: AliyunBillOverview
+  cdt?: AliyunCDTUsage
+  errors?: Record<string, string>
+}
+
+export interface AliyunPublicTrafficEntry {
+  used: number
+  limit: number
+  from: string
+  to: string
+  rule: string
 }
 
 export interface LocalBackupEntry {

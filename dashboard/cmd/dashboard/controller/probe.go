@@ -35,6 +35,7 @@ func registerProbeRoutes(r *gin.Engine, authMw, optionalAuthMw gin.HandlerFunc) 
 	r.GET("/api/v1/probe/meta", probeGetMeta)
 	r.GET("/api/v1/probe/quality", optionalAuthMw, probeQualitySummary)
 	r.GET("/api/v1/probe/quality/:id", optionalAuthMw, probeGetQuality)
+	r.GET("/api/v1/probe/aliyun/traffic", optionalAuthMw, probeAliyunPublicTraffic)
 	// 后台：请求某台服务器重新检测
 	r.POST("/api/v1/probe/quality/:id/refresh", authMw, csrfMiddleware(), restScopeMiddleware(model.ScopeAdminAll), probeAdminOnly, probeRefreshQuality)
 
@@ -56,6 +57,9 @@ func registerProbeRoutes(r *gin.Engine, authMw, optionalAuthMw gin.HandlerFunc) 
 	g.GET("/config", probeGetConfig)
 	g.PATCH("/config", probeSaveConfig)
 	g.POST("/telegram/test", probeTestTelegram)
+	g.GET("/aliyun", probeGetAliyun)
+	g.POST("/aliyun/refresh", probeRefreshAliyun)
+	g.POST("/aliyun/sync-expiry", probeSyncAliyunExpiry)
 	g.POST("/restart", probeRestart)
 	g.POST("/exec/:id", probeExecCommand) // 执行命令：Agent 需本地开启 enable_command
 	registerProbeOpenRoutes(r, authMw)    // 开放接口：登录态或 API Token 均可调用
@@ -356,4 +360,51 @@ func probeTestTelegram(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, model.CommonResponse[string]{Success: true, Data: "测试消息已发送"})
+}
+
+func probeAliyunPublicTraffic(c *gin.Context) {
+	_, signedIn := c.Get(model.CtxKeyAuthorizedUser)
+	c.JSON(http.StatusOK, model.CommonResponse[map[string]probe.AliyunPublicTrafficEntry]{
+		Success: true,
+		Data:    probe.AliyunPublicTraffic(signedIn),
+	})
+}
+
+func probeGetAliyun(c *gin.Context) {
+	c.JSON(http.StatusOK, model.CommonResponse[*probe.AliyunSnapshot]{
+		Success: true,
+		Data:    probe.GetAliyunSnapshot(),
+	})
+}
+
+func probeRefreshAliyun(c *gin.Context) {
+	snap, err := probe.RefreshAliyun(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusOK, newErrorResponse(err))
+		return
+	}
+	c.JSON(http.StatusOK, model.CommonResponse[*probe.AliyunSnapshot]{
+		Success: true,
+		Data:    snap,
+	})
+}
+
+func probeSyncAliyunExpiry(c *gin.Context) {
+	var body struct {
+		InstanceID string `json:"instance_id"`
+		ServerID   uint64 `json:"server_id"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.InstanceID == "" {
+		c.JSON(http.StatusBadRequest, newErrorResponse(errors.New("缺少 instance_id")))
+		return
+	}
+	endISO, err := probe.SyncAliyunExpiry(body.InstanceID, body.ServerID)
+	if err != nil {
+		c.JSON(http.StatusOK, newErrorResponse(err))
+		return
+	}
+	c.JSON(http.StatusOK, model.CommonResponse[string]{
+		Success: true,
+		Data:    endISO,
+	})
 }
